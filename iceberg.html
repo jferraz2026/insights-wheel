@@ -78,13 +78,15 @@ input:focus, select:focus { border-color: var(--ice-2); }
 
 /* Round board */
 .rounds { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px; }
-.rcard { position: relative; text-align: left; border: 0; border-radius: 18px; padding: 20px; min-height: 190px; display: grid; gap: 8px; align-content: start; background: linear-gradient(180deg, var(--ice) 0 52%, var(--sea) 52% 100%); color: var(--ice-ink); box-shadow: 0 10px 24px rgba(0,0,0,.35); transition: transform .15s; overflow: hidden; }
+.rcard { position: relative; text-align: left; border: 0; border-radius: 18px; padding: 0; display: flex; flex-direction: column; background: var(--sea); color: var(--ice-ink); box-shadow: 0 10px 24px rgba(0,0,0,.35); transition: transform .15s; overflow: hidden; }
 .rcard:not(:disabled):hover { transform: translateY(-4px); }
 .rcard:disabled { cursor: default; }
+.rcard .top { flex: 1; display: grid; gap: 8px; align-content: start; padding: 18px 20px 22px; background: var(--ice); }
 .rcard .no { font-family: var(--font-mono); font-size: 12px; opacity: .7; }
 .rcard .emo { font-size: 34px; line-height: 1; }
-.rcard .tt { font-family: var(--font-display); font-weight: 800; font-size: 20px; line-height: 1.1; }
-.rcard .under { color: var(--ice); font-size: 13px; font-weight: 700; margin-top: 12px; }
+.rcard .tt { font-family: var(--font-display); font-weight: 800; font-size: 20px; line-height: 1.15; }
+.rcard .under { position: relative; color: var(--ice); font-size: 14px; font-weight: 700; padding: 14px 20px 16px; background: linear-gradient(180deg, #1a6aa8, var(--sea)); }
+.rcard .under::before { content: ""; position: absolute; left: 0; right: 0; top: -8px; height: 16px; background: radial-gradient(11px 8px at 11px 8px, #1a6aa8 98%, transparent) 0 0 / 22px 16px repeat-x; }
 .rcard.done { filter: saturate(.7); }
 .rcard .stamp { position: absolute; right: 14px; top: 14px; transform: rotate(8deg); background: var(--accent); color: var(--accent-ink); font-family: var(--font-mono); font-weight: 700; font-size: 12px; padding: 3px 8px; border-radius: 6px; }
 
@@ -553,7 +555,8 @@ function renderRounds() {
   ROUNDS.forEach((rd, i) => {
     const done = (state.done || []).includes(i);
     const b = el("button", "rcard" + (done ? " done" : "")); b.type = "button";
-    b.append(el("div", "no", "ICEBERG #" + (i + 1)), el("div", "emo", rd.emo), el("div", "tt", rd.title));
+    const top = el("div", "top"); top.append(el("div", "no", "ICEBERG #" + (i + 1)), el("div", "emo", rd.emo), el("div", "tt", rd.title));
+    b.append(top);
     b.append(el("div", "under", done ? "Real estimate: " + fmtH(totalOf(rd)) : "What's under the water? 🤿"));
     if (done) b.append(el("div", "stamp", "DIVED ✓"));
     b.disabled = busy;
