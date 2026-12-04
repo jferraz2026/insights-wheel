@@ -1,0 +1,1018 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Iceberg Detective</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Figtree:wght@400;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+/* Iceberg Detective: the Iceberg estimation game + Discovery Detective. Host (#host) = shared screen. A random player is the client and sees the secret brief; everyone asks questions to uncover hidden layers (clues), estimates, then the host dives through all layers. */
+:root {
+  --bg: #071628; --surface: #0e2440; --surface-2: #163459; --fg: #eef6ff; --muted: #9fb7d4; --line: #24497a;
+  --ice: #dff3ff; --ice-2: #a9dcf7; --ice-ink: #0b2440; --sea: #0b3a66; --deep: #041325;
+  --accent: #ffd34d; --accent-ink: #2a1f00; --ai: #7ee0b5; --human: #ff9f7a; --pink: #ff7eb6;
+  --font-display: "Bricolage Grotesque", "Arial Black", system-ui, sans-serif;
+  --font-body: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { min-height: 100vh; color: var(--fg); font-family: var(--font-body); font-size: 16px; line-height: 1.45; background: radial-gradient(1000px 600px at 50% -15%, #1d4f86 0%, transparent 65%), var(--bg); }
+[hidden] { display: none !important; }
+button { font: inherit; color: inherit; cursor: pointer; }
+.wrap { max-width: 1320px; margin: 0 auto; padding: 18px max(16px, env(safe-area-inset-left, 0px)) 40px max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 18px; }
+.wrap > * { min-width: 0; }
+header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.eyebrow { font-family: var(--font-mono); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+h1 { font-family: var(--font-display); font-weight: 800; font-size: clamp(28px, 4vw, 44px); line-height: 1; margin: 4px 0 0; letter-spacing: -.01em; }
+h1 span { color: var(--ice-2); }
+h2 { font-family: var(--font-display); font-weight: 800; font-size: clamp(22px, 2.8vw, 30px); line-height: 1.1; margin: 0; }
+.who { display: flex; align-items: center; gap: 8px; font-weight: 700; color: var(--muted); }
+.who b { color: var(--fg); }
+.link { background: none; border: 0; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; padding: 0; font-weight: 700; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 22px; }
+.btn { border: 1px solid var(--line); border-radius: 999px; padding: 10px 20px; font-weight: 800; background: var(--surface-2); transition: filter .12s, transform .12s; }
+.btn:hover { filter: brightness(1.15); }
+.btn:active { transform: scale(.97); }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; box-shadow: 0 5px 0 #b38f1d; }
+.btn.primary:active { box-shadow: 0 2px 0 #b38f1d; transform: translateY(3px); }
+.btn.big { font-family: var(--font-display); font-size: clamp(18px, 2.2vw, 24px); padding: 14px 30px; }
+.btn.small { padding: 6px 13px; font-size: 13px; }
+.btn.danger { color: var(--human); }
+.notice { color: var(--human); font-weight: 700; text-align: center; }
+.notice:empty { display: none; }
+.hint { color: var(--muted); font-size: 14px; }
+.kbd { font-family: var(--font-mono); font-size: 12px; border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; }
+
+/* Join / PIN / lobby */
+.join { max-width: 560px; width: 100%; margin: 3vh auto 0; display: grid; gap: 18px; }
+.join label { font-weight: 700; display: block; margin-bottom: 8px; }
+input[type=text], input[type=password], input[type=number], select { font: inherit; font-size: 20px; font-weight: 700; padding: 12px 14px; border-radius: 12px; border: 2px solid var(--line); background: var(--bg); color: var(--fg); outline: none; }
+.join input[type=text], .pin input { width: 100%; }
+input:focus, select:focus { border-color: var(--ice-2); }
+.avatars { display: grid; grid-template-columns: repeat(auto-fill, minmax(50px, 1fr)); gap: 8px; }
+.avatars button { aspect-ratio: 1; border-radius: 12px; border: 2px solid var(--line); background: var(--bg); font-size: 26px; line-height: 1; display: grid; place-items: center; }
+.avatars button[aria-pressed=true] { border-color: var(--accent); background: color-mix(in oklab, var(--accent) 22%, var(--bg)); transform: scale(1.08); }
+.pin { max-width: 380px; margin: 10vh auto 0; display: grid; gap: 14px; text-align: center; }
+.lobby { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); align-items: start; }
+.joinbox { display: grid; gap: 14px; justify-items: center; text-align: center; }
+.joinurl { font-family: var(--font-mono); font-weight: 700; font-size: clamp(13px, 1.5vw, 18px); color: var(--accent); word-break: break-all; }
+#qr { background: #fff; padding: 12px; border-radius: 14px; line-height: 0; }
+#qr img, #qr canvas { width: min(230px, 60vw) !important; height: auto !important; }
+.count { font-family: var(--font-mono); color: var(--muted); }
+.count b { color: var(--accent); font-size: 22px; }
+.people { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; margin-top: 14px; }
+.person { position: relative; display: grid; justify-items: center; gap: 4px; padding: 12px 6px 10px; border-radius: 14px; background: var(--ice); color: var(--ice-ink); animation: pop .45s cubic-bezier(.2,1.6,.4,1) both; }
+.person .av { font-size: 34px; line-height: 1; }
+.person .nm { font-weight: 800; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.person.me { outline: 3px solid var(--accent); }
+.person .x { position: absolute; top: 2px; right: 6px; border: 0; background: none; color: var(--ice-ink); opacity: 0; font-size: 18px; }
+.person:hover .x, .person .x:focus-visible { opacity: .7; }
+.empty { color: var(--muted); text-align: center; padding: 30px 10px; }
+.startrow { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-top: 18px; }
+@keyframes pop { from { transform: scale(.3); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+/* Round board */
+.rounds { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px; }
+.rcard { position: relative; text-align: left; border: 0; border-radius: 18px; padding: 0; display: flex; flex-direction: column; background: var(--sea); color: var(--ice-ink); box-shadow: 0 10px 24px rgba(0,0,0,.35); transition: transform .15s; overflow: hidden; }
+.rcard:not(:disabled):hover { transform: translateY(-4px); }
+.rcard:disabled { cursor: default; }
+.rcard .top { flex: 1; display: grid; gap: 8px; align-content: start; padding: 18px 20px 22px; background: var(--ice); }
+.rcard .no { font-family: var(--font-mono); font-size: 12px; opacity: .7; }
+.rcard .emo { font-size: 34px; line-height: 1; }
+.rcard .tt { font-family: var(--font-display); font-weight: 800; font-size: 20px; line-height: 1.15; }
+.rcard .under { position: relative; color: var(--ice); font-size: 14px; font-weight: 700; padding: 14px 20px 16px; background: linear-gradient(180deg, #1a6aa8, var(--sea)); }
+.rcard .under::before { content: ""; position: absolute; left: 0; right: 0; top: -8px; height: 16px; background: radial-gradient(11px 8px at 11px 8px, #1a6aa8 98%, transparent) 0 0 / 22px 16px repeat-x; }
+.rcard.done { filter: saturate(.7); }
+.rcard .stamp { position: absolute; right: 14px; top: 14px; transform: rotate(8deg); background: var(--accent); color: var(--accent-ink); font-family: var(--font-mono); font-weight: 700; font-size: 12px; padding: 3px 8px; border-radius: 6px; }
+
+/* Round: the scene */
+.roundhead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+.scene { position: relative; border-radius: 22px; overflow: hidden; border: 1px solid var(--line); background: linear-gradient(180deg, #8fd0f2 0%, #cdeeff 100%); }
+.sky { position: relative; padding: clamp(18px, 3vw, 30px) clamp(18px, 3vw, 34px) 0; display: grid; justify-items: center; gap: 0; }
+.quote { position: relative; z-index: 2; max-width: 900px; background: #fff; color: var(--ice-ink); border-radius: 18px; padding: 16px 24px; box-shadow: 0 12px 26px rgba(4,30,60,.25); text-align: center; animation: drop .5s cubic-bezier(.2,1.3,.4,1) both; }
+.quote .qw { font-weight: 700; font-size: 15px; opacity: .7; }
+.quote .q { font-family: var(--font-display); font-weight: 800; font-size: clamp(22px, 3.2vw, 40px); line-height: 1.12; }
+.quote::after { content: ""; position: absolute; left: 50%; bottom: -12px; transform: translateX(-50%); border: 12px solid transparent; border-top-color: #fff; border-bottom: 0; }
+@keyframes drop { from { transform: translateY(-24px); opacity: 0; } to { transform: none; opacity: 1; } }
+.tip { width: min(320px, 60%); height: 90px; margin-top: 18px; display: block; }
+.water { position: relative; background: linear-gradient(180deg, #1a6aa8 0%, var(--sea) 30%, var(--deep) 100%); min-height: 90px; padding: 0 clamp(16px, 3vw, 30px) 22px; transition: min-height .6s ease; }
+.water::before { content: ""; position: absolute; left: 0; right: 0; top: -10px; height: 20px; background: radial-gradient(14px 10px at 14px 10px, #1a6aa8 98%, transparent) 0 0 / 28px 20px repeat-x; }
+.body { position: absolute; left: 50%; top: -1px; transform: translateX(-50%); width: min(760px, 90%); height: 0; transition: height .9s cubic-bezier(.3,.8,.3,1); pointer-events: none; opacity: .28; }
+.body svg { width: 100%; height: 100%; display: block; }
+.waterinfo { position: relative; z-index: 1; display: grid; gap: 14px; padding-top: 18px; }
+.answered { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px; color: var(--ice); font-weight: 700; font-size: 18px; text-align: center; }
+.answered .big { font-family: var(--font-display); font-size: 40px; color: var(--accent); }
+.answered .avs { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; font-size: 26px; }
+.layers { display: grid; gap: 10px; max-width: 980px; width: 100%; margin: 0 auto; }
+.layer { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; align-items: center; background: rgba(223,243,255,.94); color: var(--ice-ink); border-radius: 14px; padding: 12px 16px; animation: rise .55s cubic-bezier(.2,1.3,.4,1) both; }
+.layer .tag { font-size: 24px; width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; }
+.layer.ai .tag { background: color-mix(in oklab, var(--ai) 45%, #fff); }
+.layer.human .tag { background: color-mix(in oklab, var(--human) 45%, #fff); }
+.layer .lt { font-weight: 800; font-size: clamp(16px, 1.6vw, 20px); line-height: 1.2; }
+.layer .ld { font-size: clamp(13px, 1.25vw, 16px); opacity: .85; margin-top: 2px; }
+.layer .lh { font-family: var(--font-mono); font-weight: 700; font-size: clamp(16px, 1.7vw, 22px); white-space: nowrap; }
+.layer.hiddenL { background: rgba(223,243,255,.12); color: var(--ice); border: 2px dashed rgba(223,243,255,.3); animation: none; }
+.layer.hiddenL .tag { background: rgba(255,255,255,.08); }
+@keyframes rise { from { transform: translateY(30px) scale(.96); opacity: 0; } to { transform: none; opacity: 1; } }
+.totalbar { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 10px; color: var(--ice); font-weight: 700; }
+.totalbar .t { font-family: var(--font-display); font-size: clamp(30px, 4vw, 46px); color: var(--accent); }
+.legend { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; color: var(--ice); font-size: 14px; }
+
+/* Number line */
+.nl { position: relative; height: var(--h, 150px); margin: 6px 10px 0; }
+.nl .axis { position: absolute; left: 0; right: 0; bottom: 26px; height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--ai), var(--accent), var(--human)); }
+.nl .tick { position: absolute; bottom: 0; transform: translateX(-50%); font-family: var(--font-mono); font-size: 12px; color: var(--muted); white-space: nowrap; }
+.nl .tick::before { content: ""; position: absolute; left: 50%; bottom: 18px; width: 2px; height: 14px; background: var(--line); }
+.nl .dot { position: absolute; transform: translate(-50%, 0); display: grid; justify-items: center; gap: 0; animation: pop .5s cubic-bezier(.2,1.6,.4,1) both; }
+.nl .dot .a { font-size: 26px; line-height: 1; }
+.nl .dot .n { font-size: 11px; font-weight: 800; background: var(--surface-2); border-radius: 6px; padding: 0 5px; white-space: nowrap; max-width: 90px; overflow: hidden; text-overflow: ellipsis; }
+.nl .dot.win .n { background: var(--accent); color: var(--accent-ink); }
+.nl .mark { position: absolute; bottom: 26px; transform: translateX(-50%); display: grid; justify-items: center; font-weight: 800; font-size: 12px; white-space: nowrap; }
+.nl .mark::after { content: ""; width: 3px; height: var(--mh, 100px); border-radius: 2px; background: currentColor; }
+.nl .mark.client { color: var(--pink); }
+.nl .mark.real { color: var(--accent); animation: pop .6s cubic-bezier(.2,1.6,.4,1) both; }
+
+/* Final */
+.final { display: grid; gap: 16px; }
+.three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.three > div { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; text-align: center; }
+.three .l { font-size: 14px; color: var(--muted); font-weight: 700; }
+.three .v { font-family: var(--font-display); font-weight: 800; font-size: clamp(26px, 3.4vw, 42px); line-height: 1.1; }
+.three .now { border-color: var(--accent); }
+.three .now .v { color: var(--accent); }
+.split { display: grid; gap: 6px; }
+.split .bar { display: flex; height: 34px; border-radius: 10px; overflow: hidden; font-weight: 800; font-size: 14px; }
+.split .bar > div { display: grid; place-items: center; color: #08233c; white-space: nowrap; overflow: hidden; }
+.awards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.award { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 12px 16px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px; align-items: center; }
+.award .i { font-size: 34px; grid-row: span 2; }
+.award .l { font-size: 13px; color: var(--muted); font-weight: 700; }
+.award .v { font-weight: 800; font-size: 18px; }
+.lesson { background: var(--ice); color: var(--ice-ink); border-radius: 16px; padding: 16px 20px; font-size: clamp(17px, 1.8vw, 22px); font-weight: 700; }
+.lesson .l { font-family: var(--font-mono); font-size: 12px; letter-spacing: .1em; text-transform: uppercase; opacity: .7; display: block; margin-bottom: 4px; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+
+/* Leaderboard overlay */
+.overlay { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 16px; background: rgba(4,15,30,.82); backdrop-filter: blur(6px); }
+.board2 { width: min(760px, 100%); max-height: 92vh; overflow: auto; display: grid; gap: 14px; }
+.lb { display: grid; gap: 8px; }
+.lbrow { display: grid; grid-template-columns: 44px auto minmax(0, 1fr) auto; gap: 12px; align-items: center; background: var(--surface-2); border-radius: 12px; padding: 8px 14px; font-weight: 800; font-size: 18px; }
+.lbrow .pos { font-family: var(--font-mono); color: var(--muted); }
+.lbrow .av { font-size: 26px; }
+.lbrow .pts { font-family: var(--font-mono); color: var(--accent); }
+.lbrow:first-child { background: color-mix(in oklab, var(--accent) 25%, var(--surface-2)); }
+.check { columns: 2; gap: 20px; margin: 0; padding-left: 20px; font-size: 16px; }
+.check li { margin-bottom: 6px; break-inside: avoid; }
+
+/* Host chips */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px 4px 8px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); font-weight: 700; font-size: 14px; }
+.chip.ans { border-color: var(--ai); }
+.chip.ans::after { content: "✓"; color: var(--ai); }
+.chip .rm { border: 0; background: none; color: var(--muted); padding: 0 0 0 2px; font-size: 14px; line-height: 1; opacity: 0; transition: opacity .15s; }
+.chip:hover .rm, .chip .rm:focus-visible { opacity: 1; }
+.chip .rm:hover { color: var(--human); }
+.hostbar { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; align-items: center; color: var(--muted); font-size: 13px; }
+
+/* Phone */
+.phone { max-width: 600px; width: 100%; margin: 0 auto; display: grid; gap: 16px; }
+.phone .quote { max-width: none; }
+.phone .quote .q { font-size: clamp(22px, 6.5vw, 30px); }
+.wait { text-align: center; padding: 26px 10px; color: var(--muted); font-size: 17px; }
+.wait .big { font-size: 46px; display: block; margin-bottom: 6px; }
+.quick { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.quick button { border: 2px solid var(--line); background: var(--bg); border-radius: 12px; padding: 12px 6px; font-weight: 800; font-size: 16px; }
+.quick button[aria-pressed=true] { border-color: var(--accent); background: color-mix(in oklab, var(--accent) 22%, var(--bg)); }
+.custom { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.custom input { width: 120px; }
+.mine { text-align: center; font-weight: 800; font-size: 20px; }
+.mine b { color: var(--accent); font-family: var(--font-display); font-size: 30px; }
+.mini { display: grid; gap: 8px; }
+.mini .layer { grid-template-columns: auto minmax(0, 1fr) auto; padding: 10px 12px; }
+.mini .layer .tag { width: 34px; height: 34px; font-size: 20px; }
+
+@media (max-width: 860px) {
+  .lobby { grid-template-columns: minmax(0, 1fr); }
+  .three { grid-template-columns: minmax(0, 1fr); }
+  .check { columns: 1; }
+}
+
+/* Iceberg Detective additions */
+.roundtools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.cbadge { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px; background: color-mix(in oklab, var(--pink) 25%, var(--surface)); border: 1px solid var(--pink); font-weight: 800; }
+.timer { font-family: var(--font-mono); font-weight: 700; font-size: 22px; padding: 4px 12px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line); }
+.timer.low { color: var(--human); border-color: var(--human); }
+.clues { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; max-width: 1100px; width: 100%; margin: 0 auto; }
+.clue { background: rgba(223,243,255,.95); color: var(--ice-ink); border-radius: 14px; padding: 12px 14px; display: grid; gap: 4px; align-content: start; animation: rise .55s cubic-bezier(.2,1.3,.4,1) both; }
+.clue .cn { font-family: var(--font-mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; opacity: .7; }
+.clue .ct { font-weight: 800; font-size: clamp(16px, 1.5vw, 19px); line-height: 1.2; }
+.clue .ca { font-size: clamp(13px, 1.2vw, 15px); font-style: italic; opacity: .9; }
+.clue.h { box-shadow: inset 0 0 0 3px var(--accent); }
+.clue.off { background: rgba(223,243,255,.1); color: var(--ice); border: 2px dashed rgba(223,243,255,.3); animation: none; place-content: center; text-align: center; min-height: 76px; }
+.layer .st { font-family: var(--font-mono); font-size: 11px; font-weight: 700; letter-spacing: .04em; padding: 1px 7px; border-radius: 6px; margin-left: 8px; vertical-align: middle; white-space: nowrap; }
+.layer .st.q { background: var(--ai); color: #08233c; }
+.layer .st.h { background: var(--accent); color: var(--accent-ink); }
+.layer .st.m { background: var(--human); color: #2a0e00; }
+.teamscore { text-align: center; font-weight: 800; font-size: clamp(18px, 2vw, 24px); }
+.teamscore b { color: var(--accent); font-family: var(--font-display); font-size: 1.5em; }
+/* client brief */
+.brief { display: grid; gap: 12px; }
+.brief .role { text-align: center; font-family: var(--font-display); font-weight: 800; font-size: 26px; }
+.bl { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; align-items: center; background: var(--surface); border: 2px solid var(--line); border-radius: 14px; padding: 12px 14px; }
+.bl .bq { font-weight: 800; }
+.bl .bq small { display: block; font-family: var(--font-mono); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+.bl .ba { grid-column: 1 / -1; color: var(--ice-2); font-style: italic; }
+.bl.on { border-color: var(--ai); background: color-mix(in oklab, var(--ai) 14%, var(--surface)); }
+.bl.on.h { border-color: var(--accent); background: color-mix(in oklab, var(--accent) 14%, var(--surface)); }
+.bl button { white-space: nowrap; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <div class="eyebrow">Insights Weekly · Ask before you estimate</div>
+      <h1>🧊🔍 Iceberg <span>Detective</span></h1>
+    </div>
+    <div class="who" id="who" hidden></div>
+  </header>
+
+  <div class="notice" id="notice" role="status"></div>
+
+  <form class="panel pin" id="pinSec" hidden>
+    <h2>Host login</h2>
+    <input id="pinInput" type="password" autocomplete="off" placeholder="Host PIN" aria-label="Host PIN">
+    <button class="btn primary" type="submit">Enter</button>
+  </form>
+
+  <form class="panel join" id="joinSec" hidden>
+    <div>
+      <h2 id="joinTitle">Join the investigation 🔍</h2>
+      <div class="hint">Add your first name and pick an avatar.</div>
+    </div>
+    <div>
+      <label for="nameInput">Your name</label>
+      <input id="nameInput" type="text" maxlength="20" autocomplete="given-name" placeholder="First name only, please">
+    </div>
+    <div>
+      <label>Your avatar</label>
+      <div class="avatars" id="avatars"></div>
+    </div>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center">
+      <button class="btn primary big" type="submit" id="joinBtn">I'm in!</button>
+      <button class="link" type="button" id="joinCancel" hidden>Cancel</button>
+    </div>
+  </form>
+
+  <section class="lobby" id="lobbySec" hidden>
+    <div class="panel joinbox" id="joinBox">
+      <h2>Join the game 🧊</h2>
+      <div id="qr"></div>
+      <div class="joinurl" id="joinUrl"></div>
+      <div class="hint">Open the link, add your first name, pick an avatar.</div>
+    </div>
+    <div class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap">
+        <h2 id="lobbyTitle">Who's on the case?</h2>
+        <div class="count" id="lobbyCount"></div>
+      </div>
+      <div class="people" id="people"></div>
+      <div class="startrow" id="startRow" hidden>
+        <button class="btn small danger" type="button" id="clearAll">Clear everyone</button>
+        <button class="btn primary big" type="button" id="startBtn">Start the game ▶</button>
+      </div>
+      <div class="wait" id="waitHint" hidden><span class="big">🧊</span>Waiting for João to start the game…</div>
+    </div>
+  </section>
+
+  <!-- Host: shared screen -->
+  <section id="hostGame" style="display:grid;gap:18px" hidden>
+    <div id="hBoard" style="display:grid;gap:14px">
+      <p class="hint" style="margin:0;font-size:17px">Pick an iceberg. Someone plays the client 🎭, everyone asks questions to find what's hidden 🔍, estimates, then we dive 🤿</p>
+      <div class="rounds" id="rounds"></div>
+    </div>
+
+    <div id="hRound" style="display:grid;gap:16px" hidden>
+      <div class="roundhead">
+        <div class="eyebrow" id="roundNo"></div>
+        <div class="roundtools">
+          <span class="cbadge" id="cBadge"></span>
+          <button class="btn small" type="button" id="rerollBtn">🎲 New client</button>
+          <span class="timer" id="timer" title="Press T to restart"></span>
+          <button class="btn small" type="button" id="toBoard">← All icebergs</button>
+        </div>
+      </div>
+      <div class="scene" id="scene">
+        <div class="sky">
+          <div class="quote" id="quote"><div class="qw" id="qWho"></div><div class="q" id="qText"></div></div>
+          <svg class="tip" viewBox="0 0 320 90" aria-hidden="true"><polygon points="70,90 120,34 150,48 175,8 205,40 235,30 268,90" fill="#ffffff"/><polygon points="175,8 205,40 190,90 150,48" fill="#dff3ff"/></svg>
+        </div>
+        <div class="water" id="water">
+          <div class="body" id="body"><svg viewBox="0 0 760 600" preserveAspectRatio="none" aria-hidden="true"><polygon points="250,0 510,0 620,120 700,300 640,470 520,600 260,600 120,480 60,300 140,110" fill="#dff3ff"/></svg></div>
+          <div class="waterinfo" id="waterInfo"></div>
+        </div>
+      </div>
+      <div id="below" style="display:grid;gap:16px"></div>
+      <div class="actions" id="stepRow">
+        <button class="btn small" type="button" id="hintBtn">💡 Give a hint</button>
+        <button class="btn primary big" type="button" id="stepBtn"></button>
+      </div>
+    </div>
+
+    <div class="chips" id="chips"></div>
+    <div class="hostbar">
+      <span><span class="kbd">Space</span> next step · <span class="kbd">1</span>–<span class="kbd">5</span> uncover a layer · <span class="kbd">H</span> hint · <span class="kbd">T</span> restart timer · <span class="kbd">Esc</span> all icebergs · <span class="kbd">L</span> leaderboard</span>
+      <button class="btn small" type="button" id="lbBtn">🏆 Leaderboard</button>
+      <button class="btn small" type="button" id="soundBtn"></button>
+      <button class="btn small" type="button" id="newGameBtn">New game</button>
+      <button class="btn small" type="button" id="lobbyBtn">Back to lobby</button>
+    </div>
+  </section>
+
+  <!-- Players -->
+  <section class="phone" id="phoneGame" hidden></section>
+</div>
+
+<div class="overlay" id="lbOverlay" hidden>
+  <div class="panel board2">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+      <h2>🏆 Leaderboard</h2>
+      <button class="btn small" type="button" id="lbClose">Close</button>
+    </div>
+    <div class="hint">Closest estimate in a round = 3 points, second = 2, third = 1. The client doesn't estimate their own round.</div>
+    <div class="lb" id="lbList"></div>
+    <div class="lesson"><span class="l">🧊 The iceberg checklist: ask before you estimate</span>
+      <ul class="check">
+        <li>What exactly, and what is it for?</li>
+        <li>What about the data that already exists?</li>
+        <li>Who or what else writes or reads it? (integrations, Flows, Apex)</li>
+        <li>Which reports, dashboards and automations depend on it?</li>
+        <li>Who should see it, edit it — and not see it?</li>
+        <li>Is it really a small change, or a process change?</li>
+        <li>How do we test it — and with whom?</li>
+        <li>Who needs to know before it goes live?</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+const SUPABASE_URL = "https://icqnqhnzbcbaicjpwdxs.supabase.co";
+const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImljcW5xaG56YmNiYWljanB3ZHhzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI3NjMzMTIsImV4cCI6MjEwODMzOTMxMn0.fIp4n-xeN-EbtBHTvrt_-L2aMLq0QWoNcDRf2X-Rs6w";
+const POLL_MS = 3000;
+const DISCOVERY_SECONDS = 240;
+
+// Hours assume a consultant working WITH Claude. k: "ai" = Claude makes it fast, "human" = only people can do it.
+// q = the kind of question that uncovers the layer (shown to the client only), a = what the client answers (becomes the clue),
+// d = the explanation shown in the dive.
+const ROUNDS = [
+  { emo: "📥", title: "Import some contacts", who: "Marketing Manager",
+    quote: "Just import these 5,000 contacts from the spreadsheet. It's one file 😊", client: 15 / 60, y2019: 10,
+    brief: "You collected these contacts at three events this year. Marketing wants to email them all next week. You think it's a 'click import' job.",
+    layers: [
+      { k: "human", t: "Who's already in Salesforce?", q: "Are any of them already in Salesforce? Duplicates?", a: "Oh, probably loads. We've met most of them before.", d: "1,200 rows already exist. Update them, skip them, or merge? Agreeing on the matching rule (email? name + company?) takes a call.", h: 1 },
+      { k: "ai", t: "A messy file", q: "Where does the file come from? What does the data look like?", a: "It's three event lists glued together. Everyone typed things differently.", d: "'USA', 'US', 'United States', phones in three formats, names in CAPS. Claude writes the clean-up in minutes; you spot-check.", h: 0.75 },
+      { k: "human", t: "Which Account do they belong to?", q: "Which companies or Accounts do they belong to?", a: "There's only a company name column.", d: "Contacts need an Account. Some companies already exist under slightly different names. Someone decides the matching, and who owns the new Accounts.", h: 1 },
+      { k: "human", t: "Can we even email them?", q: "What will you do with them? Did they agree to be contacted?", a: "We're emailing all of them next week!", d: "Consent / opt-in status has to come with the data. Marketing or legal must confirm who can be emailed.", h: 0.5 },
+      { k: "ai", t: "Test load first", q: "How do we check it worked? Can we undo it?", a: "I'd like to see it before it goes live.", d: "50 rows in a sandbox, check, then the full load with a backup file to roll back. Claude preps the mapping and checks the results.", h: 0.75 }
+    ],
+    question: "Is any of this data already in Salesforce — and can we use it the way you want?" },
+  { emo: "✏️", title: "Rename a stage", who: "Sales Director",
+    quote: "Rename the Opportunity stage 'Negotiation' to 'Contracting'. It's just a label.", client: 5 / 60, y2019: 6,
+    brief: "You think 'Contracting' sounds more professional. Secretly, you also want that stage to start only after legal has approved the deal — but you think that's obvious.",
+    layers: [
+      { k: "ai", t: "Label or API name?", q: "What exactly changes? Only what people see?", a: "I just want people to see 'Contracting'.", d: "Changing only the label is safe. Changing the API name breaks everything that checks the old value. Claude checks which one you'd be touching.", h: 0.25 },
+      { k: "ai", t: "Who checks 'Negotiation'?", q: "Is the stage used in automation, reports or formulas?", a: "The forecast, maybe some Flows?", d: "2 Flows, a validation rule and a formula compare the stage value. Claude finds every reference in minutes.", h: 0.5 },
+      { k: "human", t: "The billing integration", q: "Does any other system read this stage?", a: "The quoting tool creates a draft quote when a deal hits Negotiation.", d: "If the value sent changes, no more draft quotes. The integration owner has to change their side first.", h: 1 },
+      { k: "human", t: "It's really a process change", q: "Does the meaning of the stage change? Probability? When do deals enter it?", a: "Well… 'Contracting' should only start after legal approval.", d: "New entry criteria and a different probability. That's a sales-process decision, not a label.", h: 0.75 },
+      { k: "human", t: "40 reps use it daily", q: "Who needs to know? Training?", a: "The whole sales team lives in this screen.", d: "List views, reports and habits: announce it and update the guide.", h: 0.5 }
+    ],
+    question: "Is this just a new name — or does the meaning change too?" },
+  { emo: "➕", title: "Add a Competitor field", who: "Head of Sales",
+    quote: "We need a 'Competitor' field on Opportunities. Just a text field.", client: 5 / 60, y2019: 6,
+    brief: "You lose deals and want to know to whom. You have a quarterly review where you want a chart of 'lost to whom'.",
+    layers: [
+      { k: "human", t: "Text won't report", q: "What will you do with it? Will you report on it?", a: "We want a report of who we lose against.", d: "Free text gives 'Acme', 'ACME Inc', 'acme'. It needs a picklist — and someone has to provide the list.", h: 0.5 },
+      { k: "human", t: "One competitor, or several?", q: "Can a deal have more than one competitor?", a: "Usually two or three per deal, actually.", d: "Multi-select picklists are painful in reports; maybe a related list instead. A design decision with the client.", h: 0.75 },
+      { k: "ai", t: "Field, layouts, access", q: "Who sees it? On which kinds of deals?", a: "Sales sees it, only on new-business deals.", d: "The field, page layouts per record type, field-level security. Claude generates the metadata.", h: 0.5 },
+      { k: "human", t: "Required when?", q: "When must it be filled in?", a: "It must be filled when we lose a deal!", d: "A validation rule on Closed Lost — and the bulk 'close old deals' job would now fail. Agree on exceptions.", h: 0.5 },
+      { k: "ai", t: "The chart you actually want", q: "What's the end goal? What will you look at?", a: "A 'lost to whom' chart for the quarterly review.", d: "Claude builds the report and dashboard component from the description; you check it with the client.", h: 0.5 }
+    ],
+    question: "What will you do with this data once you have it?" },
+  { emo: "🎯", title: "Change lead assignment", who: "Sales Manager",
+    quote: "New rule: leads from Germany go to Anna. Just change the assignment.", client: 10 / 60, y2019: 8,
+    brief: "Anna is your new German-speaking rep. She gets about 300 leads a month and takes two weeks off every summer. You'd like the 400 open German leads moved to her too.",
+    layers: [
+      { k: "human", t: "'From Germany' how?", q: "How do we know a lead is from Germany?", a: "The country field. The web form fills it in.", d: "The web form says 'Germany', imports say 'DE', some are blank. Define the rule including the messy values.", h: 0.5 },
+      { k: "ai", t: "Two things assign leads", q: "How are leads assigned today?", a: "There's a rule… and I think a Flow too?", d: "An assignment rule AND a Flow both assign, and the Flow wins. Claude reads both and finds the conflict.", h: 0.75 },
+      { k: "human", t: "Anna's on holiday", q: "What if Anna is away? How many leads will she get?", a: "300 a month. And she's off two weeks in summer.", d: "Assign to a queue with Anna and a backup, not to one person. The sales manager decides who.", h: 0.5 },
+      { k: "human", t: "The leads you already have", q: "What about the leads already in the system?", a: "Oh yes — the 400 open German leads should go to her too.", d: "Mass reassign — but some are mid-conversation with another rep. Who decides which ones move?", h: 0.75 },
+      { k: "ai", t: "Test every way in", q: "How do we test it?", a: "Can you show me it works?", d: "Web form, import and manual entry: Claude creates test leads for each path; you verify in the sandbox.", h: 0.5 }
+    ],
+    question: "How do leads arrive today — and what happens to the ones already here?" },
+  { emo: "📊", title: "Share a report", who: "VP of Sales",
+    quote: "Can everyone see my 'Pipeline by Region' report? Just share it.", client: 2 / 60, y2019: 4,
+    brief: "You built the report yourself. You want every rep to see the whole pipeline, all regions, ideally on their home page every Monday. One column shows margin — finance would not like that shared.",
+    layers: [
+      { k: "ai", t: "It's in a private folder", q: "Where is the report saved?", a: "In my folder, I think.", d: "Private reports can't be shared. Claude moves it to a public folder with the right access.", h: 0.25 },
+      { k: "human", t: "Everyone sees… what?", q: "What should each person see? All regions?", a: "Everyone should see the whole pipeline, all regions!", d: "Reports follow record access: reps only see their own region. 'Everyone sees everything' is a security decision, not a report setting.", h: 1 },
+      { k: "human", t: "The margin column", q: "Is any of the data confidential?", a: "Well… the margin column shouldn't really go to everyone.", d: "Hide margin for most users — maybe two versions of the report. Finance has to agree.", h: 0.5 },
+      { k: "ai", t: "Home page + Monday email", q: "How and when will people use it?", a: "Ideally on the home page, every Monday morning.", d: "A dashboard component and a Monday subscription. Claude sets them up.", h: 0.5 },
+      { k: "human", t: "Check as real users", q: "How do we test it?", a: "Just make it work 😅", d: "Log in as a rep, a manager and finance to see what each one gets. Then announce it.", h: 0.5 }
+    ],
+    question: "What should each person see — and what should they not?" }
+];
+const totalOf = R => R.layers.reduce((a, l) => a + l.h, 0);
+const AVATARS = ["🐧","🦭","🐻‍❄️","🐋","🐳","🦈","🐙","🦀","🦊","🐼","🐸","🦁","🐯","🐨","🦄","🦉","🐢","🦖","🐝","🦋","🐶","🐱","🐰","🦔","🦥","👽","🤖","🧙","🦸","🥷","👻","⛄","🍕","🌮","🍩","☕","🚀","🎸","⚽","🎮"];
+
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+  sget(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } },
+  sset(k, v) { try { sessionStorage.setItem(k, v); } catch (e) {} }
+};
+const newId = () => (crypto.randomUUID ? crypto.randomUUID() : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16)));
+let myId = store.get("icd.id");
+if (!myId) { myId = newId(); store.set("icd.id", myId); }
+let myName = store.get("icd.name") || store.get("ice.name") || store.get("dd.name") || store.get("iw.name") || "";
+let myAvatar = store.get("icd.avatar") || store.get("ice.avatar") || "🐧";
+
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+let state = null;
+let pin = store.sget("icd.pin") || store.sget("ice.pin"), isHost = false;
+let editing = false, busy = false, armed = null, armTimer = null, showLb = false;
+let soundOn = store.get("icd.sound") !== "off";
+let customUnit = "h";
+
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const setNotice = t => { $("notice").textContent = t || ""; };
+const wantsHost = () => location.hash.replace("#", "").toLowerCase() === "host";
+const byId = () => Object.fromEntries((state ? state.players : []).map(p => [p.id, p]));
+const meIn = () => !!state && state.players.some(p => p.id === myId);
+const R = () => (state && state.round != null ? ROUNDS[state.round] : null);
+const estOf = r => ((state && state.estimates && state.estimates[String(r)]) || {});
+const foundOf = r => ((state && state.found && state.found[String(r)]) || {});
+const clientOf = r => (state && state.clients ? state.clients[String(r)] : null);
+// dive order: layers found during discovery first, then the ones nobody found
+const orderOf = r => { const f = foundOf(r), idx = ROUNDS[r].layers.map((_, i) => i); return idx.filter(i => f[i]).concat(idx.filter(i => !f[i])); };
+function fmtH(h) {
+  if (h == null || isNaN(h)) return "—";
+  if (h < 1) { const m = Math.round(h * 60); return (m < 1 ? 1 : m) + " min"; }
+  if (h >= 8 && Math.abs(h / 8 - Math.round(h / 8)) < 1e-9 && h <= 40) return (h / 8) + (h === 8 ? " day" : " days");
+  return (Math.round(h * 100) / 100) + "h";
+}
+const dist = (e, t) => Math.abs(Math.log(e) - Math.log(t));
+function ranking(r) {
+  const T = totalOf(ROUNDS[r]), es = estOf(r), ps = byId(), c = clientOf(r);
+  return Object.entries(es).filter(([id]) => ps[id] && id !== c).map(([id, e]) => ({ id, e: +e, d: dist(+e, T) })).sort((a, b) => a.d - b.d);
+}
+function leaderboard() {
+  const pts = {};
+  (state.players || []).forEach(p => { pts[p.id] = 0; });
+  (state.done || []).forEach(r => ranking(r).slice(0, 3).forEach((x, i) => { pts[x.id] = (pts[x.id] || 0) + [3, 2, 1][i]; }));
+  return state.players.map(p => ({ p, pts: pts[p.id] || 0 })).sort((a, b) => b.pts - a.pts);
+}
+
+/* ---------- state ---------- */
+async function loadState() {
+  const { data, error } = await sb.from("icd_state").select("*").eq("id", 1).maybeSingle();
+  if (error) { setNotice("Can't reach the game right now. Retrying…"); return; }
+  if (data) applyState(data);
+}
+let holdUntil = 0, forceNext = false;
+function applyState(s) {
+  if (!s) return;
+  if (state && !forceNext && s.updated_at === state.updated_at) return; // nothing changed: don't redraw (keeps typing intact)
+  forceNext = false;
+  if (state && Date.now() < holdUntil && Date.parse(s.updated_at) <= Date.parse(state.updated_at)) return;
+  if (state && Date.parse(s.updated_at) < Date.parse(state.updated_at)) return;
+  state = s;
+  if ($("notice").textContent.startsWith("Can't reach")) setNotice("");
+  render();
+}
+
+/* ---------- rendering ---------- */
+function render() {
+  if (!state) return;
+  const needPin = wantsHost() && !isHost;
+  const showJoin = !needPin && !isHost && (!meIn() || editing);
+  $("pinSec").hidden = !needPin;
+  $("joinSec").hidden = !showJoin;
+  $("lobbySec").hidden = needPin || showJoin || state.phase !== "lobby" || (!isHost && !meIn());
+  $("hostGame").hidden = !isHost || state.phase !== "playing";
+  $("phoneGame").hidden = isHost || needPin || showJoin || state.phase !== "playing";
+  $("lbOverlay").hidden = !(isHost && showLb && state.phase === "playing");
+  renderWho();
+  if (showJoin) renderJoin();
+  if (!$("lobbySec").hidden) renderLobby();
+  if (!$("hostGame").hidden) renderHost();
+  if (!$("phoneGame").hidden) renderPhone();
+  if (!$("lbOverlay").hidden) renderLb();
+}
+
+function renderWho() {
+  const w = $("who"); w.replaceChildren();
+  const me = byId()[myId];
+  if (isHost) w.append(el("span", "eyebrow", "Host · shared screen"));
+  else if (me && !editing) {
+    w.append(el("span", null, me.avatar), el("b", null, me.name));
+    const b = el("button", "link", "Edit"); b.type = "button"; b.onclick = () => { editing = true; render(); };
+    w.append(b);
+  }
+  w.hidden = !w.childElementCount;
+}
+
+function renderJoin() {
+  const me = byId()[myId];
+  $("joinTitle").textContent = me ? "Change your look" : (state.phase === "playing" ? "Jump in — the investigation has started! 🔍" : "Join the investigation 🔍");
+  $("joinBtn").textContent = me ? "Save" : "I'm in!";
+  $("joinCancel").hidden = !me;
+  if (document.activeElement !== $("nameInput") && !$("nameInput").value) $("nameInput").value = (me && me.name) || myName;
+  const box = $("avatars");
+  if (!box.childElementCount) AVATARS.forEach(a => {
+    const b = el("button", null, a); b.type = "button"; b.setAttribute("aria-label", "Avatar " + a);
+    b.onclick = () => { myAvatar = a; renderJoin(); };
+    box.append(b);
+  });
+  [...box.children].forEach(b => b.setAttribute("aria-pressed", String(b.textContent === myAvatar)));
+}
+
+function renderLobby() {
+  const ps = state.players;
+  $("joinBox").hidden = !isHost;
+  if (isHost) {
+    const url = location.origin + location.pathname;
+    $("joinUrl").textContent = url.replace(/^https?:\/\//, "");
+    if ($("qr").dataset.url !== url && window.QRCode) {
+      $("qr").replaceChildren(); $("qr").dataset.url = url;
+      new QRCode($("qr"), { text: url, width: 480, height: 480, correctLevel: QRCode.CorrectLevel.M });
+    }
+  }
+  $("lobbyTitle").textContent = isHost ? "Who's on the case?" : "You're in! 🎉";
+  $("lobbyCount").replaceChildren(el("b", null, String(ps.length)), document.createTextNode(ps.length === 1 ? " detective" : " detectives"));
+  const box = $("people"); box.replaceChildren();
+  if (!ps.length) box.append(el("div", "empty", "Nobody yet… be the first one in! 👀"));
+  ps.forEach(p => {
+    const d = el("div", "person" + (p.id === myId ? " me" : ""));
+    d.append(el("div", "av", p.avatar), el("div", "nm", p.name));
+    if (isHost) { const x = el("button", "x", "×"); x.type = "button"; x.setAttribute("aria-label", "Remove " + p.name); x.onclick = () => hostCall("host_icd_remove", { p_id: p.id }); d.append(x); }
+    box.append(d);
+  });
+  $("startRow").hidden = !isHost;
+  $("waitHint").hidden = isHost;
+  $("startBtn").disabled = ps.length < 2 || busy;
+  $("clearAll").textContent = armed === "clear" ? "Click again to clear" : "Clear everyone";
+}
+
+/* host */
+function renderHost() {
+  const r = state.round;
+  $("hBoard").hidden = r != null;
+  $("hRound").hidden = r == null;
+  if (r == null) renderRounds(); else renderRound();
+  const chips = $("chips"); chips.replaceChildren();
+  const es = r != null ? estOf(r) : {}, c = r != null ? clientOf(r) : null;
+  state.players.forEach(p => {
+    const ch = el("span", "chip" + (r != null && es[p.id] != null ? " ans" : ""));
+    ch.append(el("span", null, p.avatar), el("span", null, p.name + (p.id === c ? " 🎭" : "")));
+    const k = "rm:" + p.id, x = el("button", "rm", armed === k ? "remove?" : "×"); x.type = "button";
+    x.setAttribute("aria-label", "Remove " + p.name);
+    x.onclick = () => confirm2(k, () => hostCall("host_icd_remove", { p_id: p.id }));
+    ch.append(x);
+    chips.append(ch);
+  });
+  $("soundBtn").textContent = soundOn ? "🔊 Sound on" : "🔇 Sound off";
+  $("newGameBtn").textContent = armed === "new" ? "Click again: new game" : "New game";
+  $("lobbyBtn").textContent = armed === "lobby" ? "Click again: back to lobby" : "Back to lobby";
+}
+
+function renderRounds() {
+  const box = $("rounds"); box.replaceChildren();
+  ROUNDS.forEach((rd, i) => {
+    const done = (state.done || []).includes(i);
+    const b = el("button", "rcard" + (done ? " done" : "")); b.type = "button";
+    const top = el("div", "top"); top.append(el("div", "no", "ICEBERG #" + (i + 1)), el("div", "emo", rd.emo), el("div", "tt", rd.title));
+    b.append(top);
+    b.append(el("div", "under", done ? "Real estimate: " + fmtH(totalOf(rd)) : "What's under the water? 🔍"));
+    if (done) b.append(el("div", "stamp", "SOLVED ✓"));
+    b.disabled = busy;
+    b.onclick = () => { if (!done) timerStart = Date.now(); go(i, done ? "done" : "discover", done ? rd.layers.length : 0); };
+    box.append(b);
+  });
+}
+
+function clueCard(rd, i, kind, n) {
+  const l = rd.layers[i], d = el("div", "clue" + (kind === "h" ? " h" : ""));
+  d.append(el("div", "cn", (kind === "h" ? "💡 Hint" : "🔎 Clue") + " #" + n), el("div", "ct", l.t), el("div", "ca", "🎭 “" + l.a + "”"));
+  return d;
+}
+function cluesGrid(r, withPlaceholders) {
+  const rd = ROUNDS[r], f = foundOf(r), box = el("div", "clues");
+  let n = 0;
+  rd.layers.forEach((_, i) => { if (f[i]) box.append(clueCard(rd, i, f[i], ++n)); });
+  if (withPlaceholders) for (let k = n; k < rd.layers.length; k++) box.append(el("div", "clue off", "❔ Still hidden…"));
+  return box;
+}
+function statusTag(kind) {
+  return kind === "q" ? el("span", "st q", "🔎 FOUND") : kind === "h" ? el("span", "st h", "💡 HINT") : el("span", "st m", "🙈 MISSED");
+}
+
+let timerStart = null, timerRound = null;
+function renderTimer() {
+  const t = $("timer");
+  if (!state || state.round == null || state.stage !== "discover" || timerStart == null) { t.hidden = true; return; }
+  const left = Math.max(0, DISCOVERY_SECONDS - Math.floor((Date.now() - timerStart) / 1000));
+  t.hidden = false;
+  t.textContent = left ? "⏱ " + Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0") : "⏱ Time's up!";
+  t.classList.toggle("low", left <= 30);
+  if (left === 0 && !t.dataset.rang) { t.dataset.rang = "1"; fanfareSmall(); }
+  if (left > 0) delete t.dataset.rang;
+}
+setInterval(renderTimer, 500);
+
+let quoteKey = null, lastReveal = -1, lastStage = null, lastFound = -1;
+function renderRound() {
+  const r = state.round, rd = ROUNDS[r], st = state.stage, rv = Math.min(state.reveal, rd.layers.length);
+  const f = foundOf(r), nFound = Object.keys(f).length, ord = orderOf(r), ps = byId(), c = ps[clientOf(r)];
+  $("roundNo").textContent = "Iceberg #" + (r + 1) + " · " + rd.title;
+  $("qWho").textContent = rd.emo + "  " + rd.who + " says:";
+  $("qText").textContent = "“" + rd.quote + "”";
+  $("cBadge").textContent = "🎭 Client: " + (c ? c.avatar + " " + c.name : "—");
+  $("rerollBtn").hidden = st !== "discover";
+  $("rerollBtn").textContent = armed === "reroll" ? "Click again: new client" : "🎲 New client";
+  $("rerollBtn").disabled = busy;
+  $("hintBtn").hidden = st !== "discover" || nFound >= rd.layers.length;
+  $("hintBtn").disabled = busy;
+  if (quoteKey !== r) {
+    const q = $("quote"); q.style.animation = "none"; void q.offsetWidth; q.style.animation = "";
+    quoteKey = r; lastReveal = -1; lastStage = null; lastFound = -1;
+    if (st === "discover" && timerRound !== r) timerStart = timerStart || Date.now();
+    timerRound = r;
+  }
+  renderTimer();
+  // sounds + auto-scroll on changes
+  const stageChanged = st !== lastStage, revealChanged = rv !== lastReveal;
+  if (lastStage !== null && stageChanged) { if (st === "locked") lockSound(); if (st === "done") fanfare(); }
+  if (st === "dive" && rv > lastReveal && lastReveal >= 0) bloop();
+  if (st === "discover" && lastFound >= 0 && nFound > lastFound) chime();
+  lastStage = st; lastReveal = rv; lastFound = nFound;
+  if (stageChanged || revealChanged) setTimeout(() => {
+    const target = st === "locked" ? $("below").firstChild
+      : st === "dive" ? [...$("waterInfo").querySelectorAll(".layer:not(.hiddenL)")].pop()
+      : st === "done" ? $("below").lastChild : null;
+    if (target) target.scrollIntoView({ behavior: "smooth", block: st === "done" ? "end" : "center" });
+    else if (st === "discover") scrollTo({ top: 0, behavior: "smooth" });
+  }, 80);
+
+  const es = estOf(r);
+  const estimators = state.players.filter(p => p.id !== clientOf(r));
+  const answered = estimators.filter(p => es[p.id] != null);
+  const diving = st === "dive" || st === "done";
+  $("body").style.height = diving ? Math.max(30, 40 + rv * 14) + "%" : (nFound ? Math.min(70, 20 + nFound * 10) + "%" : "0");
+  $("water").style.minHeight = diving ? "420px" : "90px";
+  const info = $("waterInfo"); info.replaceChildren();
+  const below = $("below"); below.replaceChildren();
+
+  if (st === "discover" || st === "locked") {
+    const a = el("div", "answered");
+    if (st === "discover") {
+      a.append(el("span", null, "🔍 Ask the client questions. Estimate on your screen anytime."), el("span", "big", answered.length + " / " + estimators.length));
+      const avs = el("div", "avs"); answered.forEach(p => avs.append(el("span", null, p.avatar))); a.append(avs);
+    } else a.append(el("span", null, "🔒 Estimates locked. What's still under the water…?"));
+    const ts = el("div", "teamscore"); ts.append(document.createTextNode("Layers found: "), el("b", null, nFound + " / " + rd.layers.length));
+    info.append(a, ts, cluesGrid(r, true));
+  } else {
+    const ls = el("div", "layers");
+    ord.forEach((i, pos) => {
+      const l = rd.layers[i];
+      if (pos < rv) {
+        const d = el("div", "layer " + l.k);
+        const mid = el("div"); const lt = el("div", "lt", l.t); lt.append(statusTag(f[i])); mid.append(lt, el("div", "ld", l.d));
+        d.append(el("div", "tag", l.k === "ai" ? "🤖" : "🧑‍💼"), mid, el("div", "lh", "+" + fmtH(l.h)));
+        ls.append(d);
+      } else if (st === "dive") {
+        const d = el("div", "layer hiddenL");
+        d.append(el("div", "tag", f[i] ? "🔎" : "❔"), el("div", "lt", f[i] ? rd.layers[i].t : "Something nobody found…"), el("div", "lh", "?"));
+        ls.append(d);
+      }
+    });
+    const sofar = ord.slice(0, rv).reduce((a, i) => a + rd.layers[i].h, 0);
+    const tb = el("div", "totalbar");
+    tb.append(el("span", null, st === "done" ? "The real estimate:" : "Under the water so far:"), el("span", "t", fmtH(sofar)));
+    const lg = el("div", "legend"); lg.append(el("span", null, "🤖 Claude makes it fast"), el("span", null, "🧑‍💼 Only a human can do it"), el("span", null, "🔎 found · 💡 hint · 🙈 missed"));
+    info.append(tb, ls, lg);
+  }
+
+  if (st !== "discover") below.append(numberLine(r, st === "done"));
+  if (st === "done") below.append(finalPanel(r));
+
+  const btn = $("stepBtn");
+  btn.disabled = busy;
+  btn.textContent = st === "discover" ? "🔒 Lock estimates" : st === "locked" ? "🤿 Dive!" : st === "dive" ? (rv < rd.layers.length ? "⬇️ Next layer (" + (rv + 1) + "/" + rd.layers.length + ")" : "🧊 The real estimate") : "Next iceberg →";
+}
+
+function numberLine(r, showReal) {
+  const rd = ROUNDS[r], T = totalOf(rd), ps = byId();
+  const MIN = Math.log(1 / 60), MAX = Math.log(120);
+  const pos = h => Math.min(98, Math.max(2, (Math.log(Math.min(Math.max(h, 1 / 60), 120)) - MIN) / (MAX - MIN) * 100));
+  const rk = ranking(r), win = showReal && rk.length ? rk[0].id : null;
+  const items = rk.map(x => ({ ...x, x: pos(x.e) })).sort((a, b) => a.x - b.x);
+  const lanes = [];
+  items.forEach(it => { let l = 0; while (lanes[l] != null && it.x - lanes[l] < 6) l++; lanes[l] = it.x; it.lane = l; });
+  const nLanes = Math.max(1, lanes.length);
+  const box = el("div", "panel");
+  box.append(el("div", "eyebrow", showReal ? "Your estimates vs the real one" : "Your estimates"));
+  const nl = el("div", "nl"); nl.style.setProperty("--h", (70 + nLanes * 44) + "px");
+  nl.append(el("div", "axis"));
+  [[5 / 60, "5 min"], [0.5, "30 min"], [1, "1h"], [4, "4h"], [8, "1 day"], [40, "1 week"]].forEach(([h, t]) => { const k = el("div", "tick", t); k.style.left = pos(h) + "%"; nl.append(k); });
+  const mh = (nLanes * 44 + 10) + "px";
+  const cm = el("div", "mark client", "🙋 Client: " + fmtH(rd.client)); cm.style.left = pos(rd.client) + "%"; cm.style.setProperty("--mh", mh); nl.append(cm);
+  if (showReal) { const rm = el("div", "mark real", "🧊 Real: " + fmtH(T)); rm.style.left = pos(T) + "%"; rm.style.setProperty("--mh", mh); nl.append(rm); }
+  items.forEach((it, i) => {
+    const p = ps[it.id];
+    const d = el("div", "dot" + (it.id === win ? " win" : ""));
+    d.style.left = it.x + "%"; d.style.bottom = (36 + it.lane * 44) + "px"; d.style.animationDelay = (i * 60) + "ms";
+    d.title = p.name + ": " + fmtH(it.e);
+    d.append(el("div", "a", p.avatar), el("div", "n", p.name + " · " + fmtH(it.e)));
+    nl.append(d);
+  });
+  if (!items.length) nl.append(el("div", "hint", "Nobody estimated this one."));
+  box.append(nl);
+  return box;
+}
+
+function finalPanel(r) {
+  const rd = ROUNDS[r], T = totalOf(rd), ps = byId(), f = foundOf(r);
+  const ai = rd.layers.filter(l => l.k === "ai").reduce((a, l) => a + l.h, 0), hu = T - ai;
+  const nQ = Object.values(f).filter(k => k === "q").length, nH = Object.values(f).filter(k => k === "h").length;
+  const fin = el("div", "final");
+  const three = el("div", "three");
+  [["🙋 What the client thought", fmtH(rd.client), ""], ["🦕 Back in 2019", fmtH(rd.y2019), ""], ["🤖 2026, with Claude", fmtH(T), "now"]].forEach(([l, v, c]) => { const d = el("div", c); d.append(el("div", "l", l), el("div", "v", v)); three.append(d); });
+  const ts = el("div", "panel teamscore");
+  ts.append(document.createTextNode("🔍 Team discovery: "), el("b", null, nQ + " / " + rd.layers.length), document.createTextNode(" layers found by asking" + (nH ? " (+" + nH + " hint" + (nH > 1 ? "s" : "") + ")" : "")));
+  const split = el("div", "split");
+  split.append(el("div", "eyebrow", "Where the time really goes"));
+  const bar = el("div", "bar");
+  const a = el("div", null, "🤖 Build " + fmtH(ai)); a.style.flex = ai; a.style.background = "var(--ai)";
+  const h = el("div", null, "🧑‍💼 Decisions & validation " + fmtH(hu)); h.style.flex = hu; h.style.background = "var(--human)";
+  bar.append(a, h); split.append(bar);
+  const rk = ranking(r);
+  const aw = el("div", "awards");
+  const award = (i, l, v) => { const d = el("div", "award"); d.append(el("div", "i", i), el("div", "l", l), el("div", "v", v)); aw.append(d); };
+  if (rk.length) {
+    const w = rk[0], lo = rk.reduce((x, y) => (y.e < x.e ? y : x)), hi = rk.reduce((x, y) => (y.e > x.e ? y : x));
+    award("👑", "Closest estimate", ps[w.id].avatar + " " + ps[w.id].name + " · " + fmtH(w.e));
+    award("🦄", "Most optimistic", ps[lo.id].avatar + " " + ps[lo.id].name + " · " + fmtH(lo.e));
+    if (hi.id !== lo.id) award("🐢", "Most cautious", ps[hi.id].avatar + " " + ps[hi.id].name + " · " + fmtH(hi.e));
+  }
+  const c = ps[clientOf(r)];
+  if (c) award("🎭", "Best client performance", c.avatar + " " + c.name);
+  const ls = el("div", "lesson"); ls.append(el("span", "l", "The question that finds this iceberg"), document.createTextNode(rd.question));
+  fin.append(three, ts, split, aw, ls);
+  return fin;
+}
+
+function renderLb() {
+  const box = $("lbList"); box.replaceChildren();
+  leaderboard().forEach((x, i) => {
+    const row = el("div", "lbrow");
+    row.append(el("span", "pos", i === 0 && x.pts ? "🥇" : i === 1 && x.pts ? "🥈" : i === 2 && x.pts ? "🥉" : "#" + (i + 1)), el("span", "av", x.p.avatar), el("span", null, x.p.name), el("span", "pts", x.pts + " pts"));
+    box.append(row);
+  });
+}
+
+/* players */
+function renderPhone() {
+  const box = $("phoneGame");
+  const oldInp = box.querySelector("input"), keep = oldInp ? { v: oldInp.value, f: document.activeElement === oldInp } : null;
+  box.replaceChildren();
+  queueMicrotask(() => { const ni = box.querySelector("input"); if (ni && keep) { ni.value = keep.v; if (keep.f) ni.focus(); } });
+  const r = state.round;
+  const myPts = (leaderboard().find(x => x.p.id === myId) || { pts: 0 }).pts;
+  if (r == null) {
+    box.append(waitBox("🧊", "Waiting for the next iceberg… you might be picked as the client 🎭"), el("div", "mine", "Your points: " + myPts));
+    return;
+  }
+  const rd = ROUNDS[r], st = state.stage, mine = estOf(r)[myId], amClient = clientOf(r) === myId;
+  if (amClient && st === "discover") { renderBrief(box, r); return; }
+  const q = el("div", "quote"); q.append(el("div", "qw", rd.emo + "  " + rd.who + " says:"), el("div", "q", "“" + rd.quote + "”"));
+  box.append(q);
+  const c = byId()[clientOf(r)];
+  if (st === "discover") {
+    box.append(el("div", "hint", "🎭 Your client: " + (c ? c.avatar + " " + c.name : "—") + ". Ask them questions out loud to uncover what's hidden."));
+    if (Object.keys(foundOf(r)).length) box.append(cluesGrid(r, false));
+    const p = el("div", "panel"); p.style.display = "grid"; p.style.gap = "14px";
+    p.append(el("h2", null, "How long will it really take?"), el("div", "hint", "You're the consultant, working with Claude. Pick an estimate — you can change it as clues appear, until João locks."));
+    const quick = el("div", "quick");
+    [[5 / 60, "5 min"], [0.25, "15 min"], [0.5, "30 min"], [1, "1h"], [2, "2h"], [3, "3h"], [4, "4h"], [6, "6h"], [8, "1 day"], [16, "2 days"], [24, "3 days"], [40, "1 week"]].forEach(([h, t]) => {
+      const b = el("button", null, t); b.type = "button";
+      b.setAttribute("aria-pressed", String(mine != null && Math.abs(mine - h) < 0.01));
+      b.onclick = () => sendEstimate(h);
+      quick.append(b);
+    });
+    const cu = el("form", "custom");
+    const inp = el("input"); inp.type = "number"; inp.min = "1"; inp.step = "any"; inp.placeholder = "Other"; inp.setAttribute("aria-label", "Other estimate"); inp.inputMode = "decimal";
+    const sel = el("select"); sel.setAttribute("aria-label", "Unit");
+    [["m", "minutes"], ["h", "hours"], ["d", "days"]].forEach(([v, t]) => { const o = el("option", null, t); o.value = v; if (v === customUnit) o.selected = true; sel.append(o); });
+    sel.onchange = () => { customUnit = sel.value; };
+    const go2 = el("button", "btn primary", "Send"); go2.type = "submit";
+    cu.append(inp, sel, go2);
+    cu.onsubmit = e => { e.preventDefault(); const n = parseFloat(inp.value); if (!(n > 0)) return; sendEstimate(customUnit === "m" ? n / 60 : customUnit === "d" ? n * 8 : n); };
+    p.append(quick, cu);
+    const m = el("div", "mine");
+    if (mine != null) m.append(document.createTextNode("Your estimate: "), el("b", null, fmtH(mine)), document.createTextNode(" ✓")); else m.textContent = "No estimate yet";
+    p.append(m);
+    box.append(p);
+    return;
+  }
+  const you = el("div", "mine");
+  if (amClient) you.textContent = "🎭 You were the client this round — great acting!";
+  else { you.append(document.createTextNode(mine != null ? "Your estimate: " : "You didn't estimate this one 🙈")); if (mine != null) you.append(el("b", null, fmtH(mine))); }
+  box.append(you);
+  if (st === "locked") { box.append(waitBox("🔒", "Estimates are locked. Watch João's screen — we're about to dive 🤿")); return; }
+  const rv = Math.min(state.reveal, rd.layers.length), f = foundOf(r), ord = orderOf(r);
+  const mini = el("div", "mini");
+  ord.slice(0, rv).forEach(i => {
+    const l = rd.layers[i];
+    const d = el("div", "layer " + l.k); const mid = el("div"); const lt = el("div", "lt", l.t); lt.append(statusTag(f[i])); mid.append(lt);
+    d.append(el("div", "tag", l.k === "ai" ? "🤖" : "🧑‍💼"), mid, el("div", "lh", "+" + fmtH(l.h)));
+    mini.append(d);
+  });
+  const sofar = ord.slice(0, rv).reduce((a, i) => a + rd.layers[i].h, 0);
+  box.append(el("div", "hint", (st === "done" ? "The real estimate: " : "Under the water so far: ") + fmtH(sofar)), mini);
+  if (st === "done" && !amClient) {
+    const rk = ranking(r), i = rk.findIndex(x => x.id === myId);
+    const res = el("div", "panel mine");
+    res.textContent = i < 0 ? "Next time, send an estimate! 😉" : i === 0 ? "👑 You were the closest! +3 points" : i < 3 ? "Nice — #" + (i + 1) + " closest, +" + [3, 2, 1][i] + " points" : "You were #" + (i + 1) + " closest.";
+    box.append(res);
+  }
+  if (st === "done") box.append(el("div", "mine", "Your points: " + myPts));
+}
+
+function renderBrief(box, r) {
+  const rd = ROUNDS[r], f = foundOf(r);
+  const b = el("div", "brief");
+  b.append(el("div", "role", "🎭 You're the client!"));
+  const sec = el("div", "panel"); sec.style.display = "grid"; sec.style.gap = "8px";
+  sec.append(el("div", "eyebrow", "Secret — only you see this"),
+    el("div", null, "You are the " + rd.who + ". Read your request out loud:"));
+  const q = el("div", "quote"); q.append(el("div", "q", "“" + rd.quote + "”")); sec.append(q);
+  sec.append(el("div", "hint", "🗒️ Background: " + rd.brief));
+  sec.append(el("div", "hint", "Stay vague 😇. Only give an answer when someone asks a question close to one below. Then click ✓ — it appears as a clue on João's screen."));
+  b.append(sec);
+  rd.layers.forEach((l, i) => {
+    const on = !!f[i];
+    const card = el("div", "bl" + (on ? " on" : "") + (f[i] === "h" ? " h" : ""));
+    const bq = el("div", "bq"); bq.append(el("small", null, "🔑 If they ask"), document.createTextNode(l.q));
+    const btn = el("button", "btn small" + (on ? "" : " primary"), on ? (f[i] === "h" ? "💡 Given as a hint" : "✓ Found — undo") : "✓ They found it"); btn.type = "button";
+    btn.disabled = f[i] === "h";
+    btn.onclick = () => clientFind(i, !on);
+    card.append(bq, btn, el("div", "ba", "💬 You say: “" + l.a + "”"));
+    b.append(card);
+  });
+  box.append(b);
+}
+function waitBox(icon, text) { const w = el("div", "wait panel"); w.append(el("span", "big", icon), document.createTextNode(text)); return w; }
+
+/* ---------- sound (host only) ---------- */
+let actx = null;
+function audio() {
+  if (!isHost || !soundOn) return null;
+  try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === "suspended") actx.resume(); } catch (e) { return null; }
+  return actx;
+}
+function tone(f1, f2, at, len, vol, type) {
+  const a = audio(); if (!a) return;
+  const o = a.createOscillator(), g = a.createGain();
+  o.type = type || "sine"; o.frequency.setValueAtTime(f1, a.currentTime + at); o.frequency.exponentialRampToValueAtTime(f2, a.currentTime + at + len);
+  g.gain.setValueAtTime(vol, a.currentTime + at); g.gain.exponentialRampToValueAtTime(.0001, a.currentTime + at + len);
+  o.connect(g).connect(a.destination); o.start(a.currentTime + at); o.stop(a.currentTime + at + len + .02);
+}
+const bloop = () => { tone(520, 140, 0, .35, .18); tone(900, 300, .05, .2, .05, "triangle"); };
+const chime = () => { tone(880, 880, 0, .18, .09, "triangle"); tone(1318, 1318, .12, .35, .08, "triangle"); };
+const lockSound = () => { tone(300, 300, 0, .08, .1, "square"); tone(200, 200, .09, .12, .1, "square"); };
+const fanfare = () => [523, 659, 784, 1047].forEach((f, i) => tone(f, f, i * .11, i === 3 ? .5 : .14, .09, "triangle"));
+const fanfareSmall = () => [784, 523].forEach((f, i) => tone(f, f, i * .18, .25, .08, "triangle"));
+
+/* ---------- actions ---------- */
+async function hostCall(fn, args) {
+  busy = true; render();
+  const { error } = await sb.rpc(fn, Object.assign({ p_pin: pin }, args || {}));
+  busy = false;
+  if (error) { setNotice(/PIN/i.test(error.message) ? "Wrong host PIN. Reload the page and log in again." : "That didn't work: " + error.message); holdUntil = 0; forceNext = true; await loadState(); render(); return false; }
+  setNotice(""); forceNext = true; await loadState(); return true;
+}
+function confirm2(key, fn) {
+  if (armed === key) { armed = null; clearTimeout(armTimer); fn(); render(); return; }
+  armed = key; clearTimeout(armTimer); armTimer = setTimeout(() => { armed = null; render(); }, 3500); render();
+}
+function go(round, stage, reveal) {
+  if (!isHost || busy) return;
+  audio();
+  if (round == null) timerStart = null;
+  state = Object.assign({}, state, { round, stage, reveal }); holdUntil = Date.now() + 4000; render();
+  hostCall("host_icd_go", { p_round: round, p_stage: stage, p_reveal: reveal });
+}
+function step() {
+  if (!isHost || busy || !state || state.round == null) return;
+  const rd = R(), st = state.stage;
+  if (st === "discover") go(state.round, "locked", 0);
+  else if (st === "locked") go(state.round, "dive", 1);
+  else if (st === "dive") state.reveal < rd.layers.length ? go(state.round, "dive", state.reveal + 1) : go(state.round, "done", rd.layers.length);
+  else go(null, "discover", 0);
+}
+function setFoundLocal(i, on, kind) {
+  const r = String(state.round), fo = Object.assign({}, state.found), cur = Object.assign({}, fo[r]);
+  if (on) cur[i] = kind; else delete cur[i];
+  fo[r] = cur; state = Object.assign({}, state, { found: fo }); holdUntil = Date.now() + 4000; render();
+}
+function hostFind(i, on, kind) {
+  if (!isHost || busy || !state || state.round == null || state.stage !== "discover") return;
+  if (i >= R().layers.length) return;
+  audio();
+  setFoundLocal(i, on, kind);
+  hostCall("icd_find", { p_id: null, p_layer: i, p_on: on, p_kind: kind });
+}
+function giveHint() {
+  const f = foundOf(state.round), left = R().layers.map((_, i) => i).filter(i => !f[i]);
+  if (left.length) hostFind(left[Math.floor(Math.random() * left.length)], true, "h");
+}
+async function clientFind(i, on) {
+  if (!state || state.round == null || state.stage !== "discover") return;
+  setFoundLocal(i, on, "q");
+  if (navigator.vibrate) navigator.vibrate(30);
+  const { error } = await sb.rpc("icd_find", { p_pin: null, p_id: myId, p_layer: i, p_on: on, p_kind: "q" });
+  if (error) { setNotice(/closed/i.test(error.message) ? "Discovery is over 🔒" : "That didn't work: " + error.message); holdUntil = 0; forceNext = true; }
+  await loadState();
+}
+async function sendEstimate(h) {
+  if (!state || state.round == null || state.stage !== "discover") return;
+  const r = String(state.round);
+  const es = Object.assign({}, state.estimates); es[r] = Object.assign({}, es[r], { [myId]: Math.round(h * 100) / 100 });
+  state = Object.assign({}, state, { estimates: es }); holdUntil = Date.now() + 4000; render();
+  const { error } = await sb.rpc("icd_estimate", { p_id: myId, p_hours: h });
+  if (error) { setNotice(/closed/i.test(error.message) ? "Too late — estimates are locked 🔒" : "That didn't work: " + error.message); holdUntil = 0; forceNext = true; }
+  await loadState();
+}
+
+$("joinSec").addEventListener("submit", async e => {
+  e.preventDefault();
+  const name = $("nameInput").value.trim();
+  if (!name) { setNotice("Add your first name first 🙂"); $("nameInput").focus(); return; }
+  $("joinBtn").disabled = true;
+  const { error } = await sb.rpc("icd_join", { p_id: myId, p_name: name, p_avatar: myAvatar });
+  $("joinBtn").disabled = false;
+  if (error) { setNotice(/full/i.test(error.message) ? "The game is full." : "Couldn't join: " + error.message); return; }
+  myName = name; store.set("icd.name", name); store.set("icd.avatar", myAvatar);
+  editing = false; setNotice("");
+  await loadState();
+});
+$("joinCancel").onclick = () => { editing = false; render(); };
+$("pinSec").addEventListener("submit", async e => {
+  e.preventDefault();
+  const p = $("pinInput").value;
+  const { data, error } = await sb.rpc("host_check", { p_pin: p });
+  if (error || !data) { setNotice("That PIN isn't right."); return; }
+  pin = p; store.sset("icd.pin", p); isHost = true; setNotice(""); render();
+});
+$("startBtn").onclick = () => hostCall("host_icd_start");
+$("clearAll").onclick = () => confirm2("clear", () => hostCall("host_icd_reset", { p_clear_players: true }));
+$("stepBtn").onclick = step;
+$("hintBtn").onclick = giveHint;
+$("rerollBtn").onclick = () => confirm2("reroll", () => { timerStart = Date.now(); hostCall("host_icd_reroll"); });
+$("toBoard").onclick = () => go(null, "discover", 0);
+$("lbBtn").onclick = () => { showLb = true; render(); };
+$("lbClose").onclick = () => { showLb = false; render(); };
+$("soundBtn").onclick = () => { soundOn = !soundOn; store.set("icd.sound", soundOn ? "on" : "off"); render(); };
+$("newGameBtn").onclick = () => confirm2("new", () => hostCall("host_icd_start"));
+$("lobbyBtn").onclick = () => confirm2("lobby", () => hostCall("host_icd_reset", { p_clear_players: false }));
+addEventListener("keydown", e => {
+  if (!isHost || !state || state.phase !== "playing") return;
+  if (e.target.closest && e.target.closest("input, textarea, select")) return;
+  if (e.key === "l" || e.key === "L") { showLb = !showLb; render(); return; }
+  if (showLb) { if (e.key === "Escape") { showLb = false; render(); } return; }
+  if (e.code === "Space") { e.preventDefault(); step(); }
+  else if (e.key === "Escape" && state.round != null) go(null, "discover", 0);
+  else if (state.round != null && /^[1-9]$/.test(e.key)) { const i = +e.key - 1, f = foundOf(state.round); hostFind(i, !f[i], "q"); }
+  else if (state.round != null && (e.key === "h" || e.key === "H") && state.stage === "discover") giveHint();
+  else if (state.round != null && (e.key === "t" || e.key === "T") && state.stage === "discover") { timerStart = Date.now(); renderTimer(); }
+});
+addEventListener("hashchange", render);
+
+(async function boot() {
+  if (pin) { const { data } = await sb.rpc("host_check", { p_pin: pin }); isHost = !!data && wantsHost(); }
+  await loadState();
+  sb.channel("icd_state").on("postgres_changes", { event: "*", schema: "public", table: "icd_state" }, p => { if (p.new && p.new.id === 1) applyState(p.new); }).subscribe();
+  setInterval(loadState, POLL_MS);
+})();
+</script>
+</body>
+</html>
